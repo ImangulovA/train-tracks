@@ -554,13 +554,16 @@ TIER_SIZE = {"beginner": 4, "easy": 5, "medium": 6, "hard": 7, "expert": 8, "mas
 SIZE_TIER = {v: k for k, v in TIER_SIZE.items()}
 
 # Weekly ramp by REAL weekday (Mon=0 .. Sun=6):
-#   Sat–Mon 7x7 · Tue–Thu 8x8 · Fri 9x9
-SIZE_BY_WEEKDAY = {0: 7, 1: 8, 2: 8, 3: 8, 4: 9, 5: 7, 6: 7}
+#   Sun 7x7 · Mon/Tue/Sat 8x8 · Wed–Fri 9x9
+# Ramped up on 2026-09-06 (day 66 onward): the old schedule topped out at a
+# single 9x9 per week and was landing too easy. Sunday stays the breather.
+SIZE_BY_WEEKDAY = {0: 8, 1: 8, 2: 9, 3: 9, 4: 9, 5: 8, 6: 7}
 
 # Days never regenerated (already released / kept as-is). See --preserve note.
-# Covers past, already-released days (through Sun 2026-07-05). Today (day 3 =
-# Mon 2026-07-06) onward adopts the new, larger schedule.
-PRESERVE = {-1, 0, 1, 2}
+# Covers every day that was already published under the old schedule:
+# day -1 .. day 60 (= Tue 2026-09-01). Day 61 (Wed 2026-09-02) onward is
+# generated fresh under the ramped-up SIZE_BY_WEEKDAY above.
+PRESERVE = set(range(-1, 61))
 
 
 def size_for(idx):
@@ -598,7 +601,7 @@ def load_existing(out):
 
     if not os.path.exists(out):
         return {}
-    txt = open(out).read()
+    txt = open(out, encoding="utf-8").read()
     existing = {}
     # Each entry is: "IDX": { ... },  (object may contain nested [] but no {}).
     for m in re.finditer(r'"(-?\d+)":\s*(\{[^{}]*\})', txt):
@@ -640,7 +643,7 @@ def main():
     lines.append("export function dayIndexes() { return Object.keys(DAYS).map(Number); }")
     lines.append("export function loadDay(idx) { return DAYS[idx] ?? null; }")
     lines.append("")
-    with open(out, "w") as f:
+    with open(out, "w", encoding="utf-8", newline=chr(10)) as f:
         f.write("\n".join(lines))
     print(f"\nwrote {out}  ({len(entries)} days)")
 

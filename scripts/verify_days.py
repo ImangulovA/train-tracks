@@ -14,7 +14,7 @@ from gen_days import Solver, logic_solve, str_to_mask, mask_to_str  # noqa: E402
 def load_days():
     here = os.path.dirname(os.path.abspath(__file__))
     path = os.path.normpath(os.path.join(here, "..", "app", "src", "lib", "game", "data", "days.js"))
-    txt = open(path).read()
+    txt = open(path, encoding="utf-8").read()
     # Grab the DAYS object body and turn the JS literal into JSON.
     body = txt.split("export const DAYS = ", 1)[1]
     body = body.split("\n};", 1)[0] + "\n}"
