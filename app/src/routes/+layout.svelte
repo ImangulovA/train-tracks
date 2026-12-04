@@ -5,6 +5,7 @@
   import { onMount } from 'svelte';
   import { base } from '$app/paths';
   import { GAME } from '$lib/game/index.js';
+  import AccountButton from '$lib/platform/AccountButton.svelte';
 
   let { children } = $props();
   let theme = $state('light');
@@ -34,6 +35,7 @@
     <button class="themebtn" onclick={toggle} aria-label="Toggle theme">
       {theme === 'light' ? '🌙' : '☀️'}
     </button>
+    <AccountButton />
   </nav>
 </header>
 

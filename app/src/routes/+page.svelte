@@ -12,6 +12,7 @@
   import { makeTimer, fmtTime } from '$lib/platform/timer.js';
   import { submitStart, submitFinish, fetchAgg, statsEnabled } from '$lib/platform/api.js';
   import { applyUnlockFromUrl, isUnlocked } from '$lib/platform/unlock.js';
+  import { waitFirstSync } from '$lib/platform/account.js';
 
   let dayIdx = $state(0);
   let puzzle = $state(null);
@@ -25,7 +26,21 @@
   let timer = null;
   let tick = null;
 
-  onMount(() => {
+  // Accounts: a sync that lands after the page rendered (slow network, first
+  // sign-in) re-reads this day, unless the player is mid-game.
+  function onSynced(e) {
+    if (e.detail?.game !== GAME.id || !e.detail.changed.includes(dayIdx)) return;
+    if (view !== 'intro' && view !== 'end') return;
+    record = loadRecord(dayIdx);
+    if (record.finished && view !== 'end') {
+      timer?.destroy();
+      timer = makeTimer(record.elapsedMs || 0);
+      view = 'end';
+    }
+  }
+
+  onMount(async () => {
+    window.addEventListener('acct:synced', onSynced);
     const unlocked = applyUnlockFromUrl();
     const requested = new URLSearchParams(location.search).get('day');
     dayIdx = resolveDay(requested, new Date(), unlocked);
@@ -35,6 +50,9 @@
       return;
     }
     isFuture = dayIdx > todayIndex();
+    // Accounts (feature on + signed in): wait up to 1.5 s for the first sync so
+    // another device's progress shows; no-op when ACCOUNTS_API is ''.
+    await waitFirstSync(GAME.id, 1500);
     record = loadRecord(dayIdx);
 
     timer = makeTimer(record.elapsedMs || 0);
@@ -56,6 +74,7 @@
   });
 
   onDestroy(() => {
+    if (typeof window !== 'undefined') window.removeEventListener('acct:synced', onSynced);
     timer?.destroy();
     if (tick) clearInterval(tick);
   });
