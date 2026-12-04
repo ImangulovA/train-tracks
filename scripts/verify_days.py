@@ -23,6 +23,10 @@ def load_days():
     return json.loads(body)
 
 
+# From this day on no border row/column may be empty; see gen_days.py.
+NO_EMPTY_FROM = 155
+
+
 def main():
     days = load_days()
     bad = 0
@@ -66,13 +70,16 @@ def main():
             lmasks.get((r, c), 0) == sol_mask.get((r, c), 0) for (r, c) in sol_mask
         )
 
-        good = n == 1 and match and clue_ok and deg_ok and noguess
+        # No empty BORDER row/column (clue 0) from NO_EMPTY_FROM on.
+        rcl, ccl = d["rowClues"], d["colClues"]
+        full_ok = int(key) < NO_EMPTY_FROM or min(rcl[0], rcl[-1], ccl[0], ccl[-1]) > 0
+        good = n == 1 and match and clue_ok and deg_ok and noguess and full_ok
         status = "OK" if good else "FAIL"
         if not good:
             bad += 1
         print(
             f"day {int(key):>3} {d['tier']:<8} {R}x{C}  sols={n} match={match} "
-            f"clue={clue_ok} deg2={deg_ok} noguess={noguess}  -> {status}"
+            f"clue={clue_ok} deg2={deg_ok} noguess={noguess} noempty={full_ok}  -> {status}"
         )
     print(f"\n{'ALL OK' if bad == 0 else str(bad) + ' FAILED'}")
     sys.exit(1 if bad else 0)

@@ -469,10 +469,15 @@ def logic_solve(R, C, row_clues, col_clues, exits, givens):
 # --------------------------------------------------------------------------- #
 # Build one puzzle of a given size, solvable by LOGIC ALONE (no guessing).     #
 # --------------------------------------------------------------------------- #
-def build_puzzle(R, C, seed, tier):
+def build_puzzle(R, C, seed, tier, full=False):
+    """full=True: reject tracks that leave a BORDER row/column empty (clue 0),
+    search wider, prune redundant hints, and keep the lowest-hint candidate."""
     rng = random.Random(seed)
     min_len = max(R, C) + (R + C) // 2
-    for attempt in range(200):
+    best = None
+    for attempt in range(2000 if full else 200):
+        if full and best is not None and attempt >= 120:
+            break
         got = random_path(R, C, rng, min_len)
         if not got:
             continue
@@ -483,6 +488,8 @@ def build_puzzle(R, C, seed, tier):
         for (r, c) in path:
             row_clues[r] += 1
             col_clues[c] += 1
+        if full and min(row_clues[0], row_clues[-1], col_clues[0], col_clues[-1]) == 0:
+            continue
         exits = [sexit, eexit]
 
         # NO-GUESS construction: start with the two exit cells given, then reveal
@@ -519,6 +526,18 @@ def build_puzzle(R, C, seed, tier):
         if not ok:
             continue
 
+        # HINT PRUNING: drop each non-exit hint (last revealed first) if logic
+        # alone still solves the board without it.
+        if full:
+            exit_cells = {(sexit[0], sexit[1]), (eexit[0], eexit[1])}
+            for cell in reversed(ordered_path):
+                if cell not in given_cells or cell in exit_cells:
+                    continue
+                trial = given_cells - {cell}
+                st, _ls = logic_solve(R, C, row_clues, col_clues, exits, givens_map(trial))
+                if st == "solved":
+                    given_cells = trial
+
         # Safety net: confirm the puzzle is also globally unique via search.
         uniq = Solver(R, C, row_clues, col_clues, exits, givens_map(given_cells))
         usols = uniq.solve(limit=2)
@@ -528,7 +547,7 @@ def build_puzzle(R, C, seed, tier):
         solution = [(r, c, mask_to_str(masks[(r, c)])) for (r, c) in path]
         givens = [(r, c, mask_to_str(masks[(r, c)])) for (r, c) in sorted(given_cells)]
         exits_out = [[sexit[0], sexit[1], NAME[sexit[2]]], [eexit[0], eexit[1], NAME[eexit[2]]]]
-        return {
+        blob = {
             "rows": R,
             "cols": C,
             "tier": tier,
@@ -538,6 +557,12 @@ def build_puzzle(R, C, seed, tier):
             "givens": [[r, c, s] for (r, c, s) in givens],
             "solution": [[r, c, s] for (r, c, s) in solution],
         }
+        if not full:
+            return blob
+        if best is None or len(blob["givens"]) < len(best["givens"]):
+            best = blob
+    if best is not None:
+        return best
     raise RuntimeError(f"could not build a unique {R}x{C} puzzle at seed {seed}")
 
 
@@ -563,7 +588,11 @@ SIZE_BY_WEEKDAY = {0: 8, 1: 8, 2: 9, 3: 9, 4: 9, 5: 8, 6: 7}
 # Covers every day that was already published under the old schedule:
 # day -1 .. day 60 (= Tue 2026-09-01). Day 61 (Wed 2026-09-02) onward is
 # generated fresh under the ramped-up SIZE_BY_WEEKDAY above.
-PRESERVE = set(range(-1, 61))
+PRESERVE = set(range(-1, 155))  # published through day 154 = 2026-12-04
+
+# From day 155 (2026-12-05) on: the track must touch every BORDER row/column
+# (an empty edge shrank the board), plus hint pruning + best-of-many search.
+NO_EMPTY_FROM = 155
 
 
 def size_for(idx):
@@ -625,7 +654,7 @@ def main():
             continue
         size = size_for(idx)
         tier = SIZE_TIER[size]
-        blob = build_puzzle(size, size, seed=1000 + idx, tier=tier)
+        blob = build_puzzle(size, size, seed=1000 + idx, tier=tier, full=idx >= NO_EMPTY_FROM)
         entries.append((idx, js_day(blob)))
         wd = (ANCHOR + datetime.timedelta(days=idx)).strftime("%a")
         print(f"day {idx:>3}  {wd}  {tier:<8} {size}x{size}  givens={len(blob['givens'])}  track={len(blob['solution'])}")
