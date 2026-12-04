@@ -8,6 +8,7 @@
   import { base } from '$app/paths';
   import { GAME } from '$lib/game/index.js';
   import { resolveDay, todayIndex, fmtDate, msUntilLocalMidnight } from '$lib/platform/days.js';
+  import { shareResult } from '$lib/platform/share.js';
   import { loadDay as loadRecord, saveDay } from '$lib/platform/storage.js';
   import { makeTimer, fmtTime } from '$lib/platform/timer.js';
   import { submitStart, submitFinish, fetchAgg, statsEnabled } from '$lib/platform/api.js';
@@ -167,66 +168,21 @@
 
   let shared = $state('');
 
-  // Last-resort copy for desktop browsers without navigator.share and without a
-  // secure-context clipboard (http/file://, older browsers). Uses a hidden
-  // textarea + execCommand('copy'), which works from a user gesture almost
-  // everywhere.
-  function legacyCopy(text) {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.top = '-1000px';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      ta.setSelectionRange(0, text.length);
-      const ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      return ok;
-    } catch (e) {
-      return false;
-    }
-  }
+  let shareFallback = $state(''); // shown when no copy route worked (in-app browsers)
 
-  function flashCopied() {
-    shared = 'Copied!';
-    setTimeout(() => (shared = ''), 2000);
-  }
-
+  // Phones: native share sheet; desktop: clipboard (platform/share.js).
   async function share() {
     const text = shareText();
-
-    // Native share sheet (mainly mobile, some desktop browsers).
-    if (navigator.share) {
-      try {
-        await navigator.share({ text });
-        shared = '';
-        return;
-      } catch (e) {
-        // User cancelled the share sheet on purpose — do nothing, don't copy.
-        if (e && e.name === 'AbortError') return;
-        // Any other failure: fall through to clipboard copy below.
-      }
-    }
-
-    // Secure-context clipboard API.
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        flashCopied();
-        return;
-      } catch (e) {
-        /* fall through to legacy copy */
-      }
-    }
-
-    // Last resort for http/file:// and older desktop browsers.
-    if (legacyCopy(text)) {
-      flashCopied();
+    shareFallback = '';
+    const how = await shareResult(text);
+    if (how === 'copied') {
+      shared = 'Copied!';
+      setTimeout(() => (shared = ''), 2000);
+    } else if (how === 'failed') {
+      shared = 'Copy the result below:';
+      shareFallback = text;
     } else {
-      shared = 'Copy failed';
+      shared = '';
     }
   }
 
@@ -314,6 +270,16 @@
         <a class="ghost" href="{base}/stats">All stats →</a>
       </div>
       {#if shared}<p class="copied">{shared}</p>{/if}
+      {#if shareFallback}
+        <textarea
+          class="share-fallback"
+          readonly
+          rows="5"
+          value={shareFallback}
+          onfocus={(e) => e.currentTarget.select()}
+          onclick={(e) => e.currentTarget.select()}
+        ></textarea>
+      {/if}
 
       <p class="nextgame">Next puzzle in {untilMidnight}</p>
     </div>
@@ -451,6 +417,22 @@
     color: var(--good);
     font-size: 14px;
     margin: 8px 0 0;
+  }
+  .share-fallback {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    margin: 6px auto 0;
+    padding: 8px;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.4;
+    color: inherit;
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    resize: none;
   }
   .nextgame {
     color: var(--muted);
