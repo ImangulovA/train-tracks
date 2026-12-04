@@ -238,7 +238,7 @@ npx wrangler deploy                            # prints the Worker URL
 ```
 
 `wrangler.toml`: set `name`, `[[d1_databases]] database_id`, and
-`ALLOWED_ORIGINS = "https://imangulova.github.io,http://localhost:5173,...5174,
+`ALLOWED_ORIGINS = "https://imangulov.uk,https://imangulova.github.io,http://localhost:5173,...5174,
 ...4173"` (origin is scheme+host only — one entry covers every Pages project).
 
 **Traps:** `.wrangler/` caches the account id — **gitignore it** (we accidentally
