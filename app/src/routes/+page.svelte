@@ -14,6 +14,7 @@
   import { submitStart, submitFinish, fetchAgg, statsEnabled } from '$lib/platform/api.js';
   import { applyUnlockFromUrl, isUnlocked } from '$lib/platform/unlock.js';
   import { waitFirstSync } from '$lib/platform/account.js';
+  import { resultsEnabled, submitResult, fetchResults, cachedPlace } from '$lib/platform/results.js';
 
   let dayIdx = $state(0);
   let puzzle = $state(null);
@@ -23,6 +24,7 @@
   let agg = $state(null); // global cross-player numbers for this day
   let untilMidnight = $state('');
   let viewingSolved = $state(false); // "view the solved puzzle" from the end screen
+  let place = $state(null); // { place, players } in the day's results table
 
   let timer = null;
   let tick = null;
@@ -61,6 +63,7 @@
     if (record.finished) {
       view = 'end';
       loadAgg({ settle: true });
+      loadPlace();
     } else if (record.started) {
       timer.start();
       view = 'play';
@@ -117,9 +120,26 @@
     // Wait for the finish to be recorded before reading aggregates, so the end
     // screen counts our own solve. (settle: true adds a short buffer on top, in
     // case D1's read-after-write lags slightly behind the write ack.)
+    loadPlace();
     await submitFinish(dayIdx, ms, GAME.scoreOf ? GAME.scoreOf(record.result) : null);
     loadAgg({ settle: true });
   }
+
+  // Results table: send the first finish (once; retried on later visits), then
+  // read our place. Silent no-op when accounts/results are off.
+  async function loadPlace() {
+    if (!resultsEnabled()) return;
+    place = cachedPlace(dayIdx);
+    const sent = await submitResult(dayIdx, record);
+    if (sent) place = sent;
+    const d = await fetchResults(dayIdx);
+    if (d?.me) place = { place: d.me.place, players: d.players };
+  }
+  const ordEn = (n) => {
+    const m100 = n % 100, m10 = n % 10;
+    const suf = m100 >= 11 && m100 <= 13 ? 'th' : m10 === 1 ? 'st' : m10 === 2 ? 'nd' : m10 === 3 ? 'rd' : 'th';
+    return `${n}${suf}`;
+  };
 
   // --- end screen -----------------------------------------------------------
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -264,6 +284,13 @@
         </div>
       {/if}
 
+      {#if place}
+        <p class="place">
+          {#if place.place}You placed <b>{ordEn(place.place)}</b> of {place.players}{:else}Players: {place.players}{/if}
+          · <a href="{base}/results/?day={dayIdx}">Daily leaderboard →</a>
+        </p>
+      {/if}
+
       <div class="actions">
         <button class="primary" onclick={share}>Share</button>
         <button class="ghost" onclick={() => (viewingSolved = true)}>🔍 View puzzle</button>
@@ -287,6 +314,14 @@
 {/if}
 
 <style>
+  .place {
+    margin: 4px 0 14px;
+    font-size: 16px;
+  }
+  .place a {
+    color: var(--ink);
+    font-weight: 600;
+  }
   .status {
     text-align: center;
     color: var(--muted);
