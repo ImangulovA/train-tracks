@@ -43,7 +43,9 @@
     locked = anyLocked;
 
     const first = dateForDay(idxs[0]);
-    const last = dateForDay(idxs[idxs.length - 1]);
+    // Without author mode, stop at the current month: no wall of locked future months.
+    const lastIdx = unlocked ? idxs[idxs.length - 1] : Math.min(idxs[idxs.length - 1], Math.max(today, idxs[0]));
+    const last = dateForDay(lastIdx);
     const out = [];
     let y = first.getFullYear();
     let m = first.getMonth();
