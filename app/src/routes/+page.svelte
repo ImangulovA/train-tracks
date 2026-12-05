@@ -9,6 +9,7 @@
   import { GAME } from '$lib/game/index.js';
   import { resolveDay, todayIndex, fmtDate, msUntilLocalMidnight } from '$lib/platform/days.js';
   import { shareResult } from '$lib/platform/share.js';
+  import AcctPrompt from '$lib/platform/AcctPrompt.svelte';
   import { loadDay as loadRecord, saveDay } from '$lib/platform/storage.js';
   import { makeTimer, fmtTime } from '$lib/platform/timer.js';
   import { submitStart, submitFinish, fetchAgg, statsEnabled } from '$lib/platform/api.js';
@@ -307,6 +308,8 @@
           onclick={(e) => e.currentTarget.select()}
         ></textarea>
       {/if}
+
+      <AcctPrompt />
 
       <p class="nextgame">Next puzzle in {untilMidnight}</p>
     </div>
