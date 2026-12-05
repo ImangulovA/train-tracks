@@ -108,7 +108,7 @@
   function go(d) {
     if (d === null) return;
     day = d;
-    replaceState(`${base}/results/?day=${d}`, {});
+    replaceState(`${base}/results?day=${d}`, {});
     load();
   }
 

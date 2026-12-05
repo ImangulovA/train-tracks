@@ -287,7 +287,7 @@
       {#if place}
         <p class="place">
           {#if place.place}You placed <b>{ordEn(place.place)}</b> of {place.players}{:else}Players: {place.players}{/if}
-          · <a href="{base}/results/?day={dayIdx}">Daily leaderboard →</a>
+          · <a href="{base}/results?day={dayIdx}">Daily leaderboard →</a>
         </p>
       {/if}
 
